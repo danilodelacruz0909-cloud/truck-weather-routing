@@ -27,6 +27,57 @@ interface WeatherRequest {
 const relayId = crypto.randomUUID();
 const MAX_RELAY_ROUNDS = 3;
 
+// The provider also limits requests per minute. That limit clears quickly, so wait it out.
+const MINUTE_LIMIT_WAITS_MS = [8_000, 15_000, 20_000, 25_000];
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
+/** Called with true while a request is paused for the provider's per-minute limit. */
+let onWeatherWait: (waiting: boolean) => void = () => {};
+export function watchWeatherWait(listener: (waiting: boolean) => void): () => void {
+  onWeatherWait = listener;
+  return () => {
+    onWeatherWait = () => {};
+  };
+}
+
+async function fetchForecast(url: string, signal: AbortSignal): Promise<unknown> {
+  for (let attempt = 0; ; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetch(url, { signal });
+    } catch (error) {
+      if ((error as Error).name === 'AbortError') throw error;
+      throw new Error('Cannot reach the weather provider. Check your connection and try again.');
+    }
+    const data = await response.json().catch(() => null);
+    if (response.ok && data) return data;
+    const reason: string = data?.reason ?? `status ${response.status}`;
+    const minuteLimit = response.status === 429 && !/daily|hourly/i.test(reason);
+    if (!minuteLimit || attempt >= MINUTE_LIMIT_WAITS_MS.length) {
+      throw new Error(`Weather provider error: ${reason.replace(/\.$/, '')}.`);
+    }
+    onWeatherWait(true);
+    try {
+      await sleep(MINUTE_LIMIT_WAITS_MS[attempt], signal);
+    } finally {
+      onWeatherWait(false);
+    }
+  }
+}
+
 /**
  * Fetch the forecasts the server could not get and hand them to it.
  *
@@ -43,18 +94,8 @@ async function relayWeather(needed: WeatherRequest, signal: AbortSignal): Promis
       latitude: points.map(([lat]) => lat.toFixed(2)).join(','),
       longitude: points.map(([, lon]) => lon.toFixed(2)).join(','),
     });
-    let response: Response;
-    try {
-      response = await fetch(`${needed.url}?${query}`, { signal });
-    } catch (error) {
-      if ((error as Error).name === 'AbortError') throw error;
-      throw new Error('Cannot reach the weather provider. Check your connection and try again.');
-    }
-    const data = await response.json().catch(() => null);
-    if (!response.ok || !data) {
-      throw new Error(`Weather provider error: ${data?.reason ?? response.status}.`);
-    }
-    const entries: { hourly: unknown }[] = Array.isArray(data) ? data : [data];
+    const data = await fetchForecast(`${needed.url}?${query}`, signal);
+    const entries = (Array.isArray(data) ? data : [data]) as { hourly: unknown }[];
     await request('/api/weather', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

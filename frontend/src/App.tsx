@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchHeatmap, fetchPlan } from './api';
+import { fetchHeatmap, fetchPlan, watchWeatherWait } from './api';
 import { HeatmapControls } from './components/HeatmapControls';
 import { Legend } from './components/Legend';
 import { type CheckpointFocus, MapView } from './components/MapView';
@@ -22,6 +22,9 @@ export function App() {
   const [heatVisible, setHeatVisible] = useState(true);
   const [playing, setPlaying] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const [weatherWait, setWeatherWait] = useState(false);
+
+  useEffect(() => watchWeatherWait(setWeatherWait), []);
 
   const submit = useCallback(async (trip: TripInput) => {
     pending.current?.abort();
@@ -101,9 +104,12 @@ export function App() {
           onSelect={selectRoute}
         />
         <Legend />
-        {busy && (
+        {(busy || weatherWait) && (
           <div className="map-status" role="status">
-            <span className="spinner small" aria-hidden /> Finding routes and checking the forecast…
+            <span className="spinner small" aria-hidden />{' '}
+            {weatherWait
+              ? 'The weather provider is busy. Retrying in a few seconds…'
+              : 'Finding routes and checking the forecast…'}
           </div>
         )}
         {plan && (
