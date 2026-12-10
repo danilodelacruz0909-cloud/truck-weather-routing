@@ -48,3 +48,9 @@ class SpurTests(SimpleTestCase):
 
     def test_no_spur_on_a_plain_route(self):
         self.assertIsNone(spur_bounds(self.main, 3))
+
+    def test_loop_that_returns_by_a_different_road(self):
+        # Leaves the main road at main2, passes the via point, rejoins at main2.
+        loop = [(40.01, -99.98), (40.02, -99.97), (40.01, -99.96)]
+        coords = self.main[:3] + loop + [self.main[2]] + self.main[3:]
+        self.assertEqual(spur_bounds(coords, 4), (2, 6))

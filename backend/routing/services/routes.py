@@ -61,26 +61,23 @@ class Route:
         return geo.interpolate(self.cum_s, self.cum_mi, seconds)
 
 
-SAME_POINT_MI = 0.02  # about 30 m
-
-
 def spur_bounds(coords: list[geo.Point], turn: int) -> tuple[int, int] | None:
-    """Find an out-and-back stretch around index `turn`.
+    """Find the detour loop around index `turn`.
 
     Forcing a route through a via point can make it leave the main road, touch
-    the point and return the same way. Returns (a, b) with coords[a] and
-    coords[b] the same place and everything between them the dead-end spur.
+    the point and come back to where it left. Returns (a, b) with coords[a] and
+    coords[b] the same road node, a before the turn and b after it, enclosing
+    the largest such loop. Cutting coords[a+1..b] leaves a continuous route.
+
+    Only identical nodes match, so the two carriageways of a divided highway
+    (separate roads a few metres apart) are never joined.
     """
-    best = None
-    # The turnaround is either a single point or a repeated pair of points.
-    for left, right in ((turn - 1, turn + 1), (turn, turn + 1), (turn - 1, turn)):
-        found = None
-        while left >= 0 and right < len(coords) and geo.haversine_mi(coords[left], coords[right]) < SAME_POINT_MI:
-            found = (left, right)
-            left, right = left - 1, right + 1
-        if found and (best is None or found[1] - found[0] > best[1] - best[0]):
-            best = found
-    return best
+    after = {point: index for index, point in enumerate(coords) if index > turn}
+    for a in range(turn + 1):
+        b = after.get(coords[a])
+        if b is not None:
+            return a, b
+    return None
 
 
 def _build_route(raw: dict, via: geo.Point | None = None) -> Route:

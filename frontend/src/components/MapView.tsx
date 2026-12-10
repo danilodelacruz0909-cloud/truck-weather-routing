@@ -143,6 +143,7 @@ export const MapView = memo(function MapView(props: Props) {
     });
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.addControl(new maplibregl.ScaleControl({ unit: 'imperial', maxWidth: 110 }), 'bottom-left');
 
     map.on('load', () => {
       const firstLabel = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
@@ -162,7 +163,7 @@ export const MapView = memo(function MapView(props: Props) {
           type: 'line',
           source: 'routes',
           layout: round,
-          paint: { 'line-color': LEVEL_COLOR_EXPRESSION, 'line-width': 4, 'line-opacity': 0.5 },
+          paint: { 'line-color': LEVEL_COLOR_EXPRESSION, 'line-width': 4, 'line-opacity': 0.55 },
         },
         firstLabel,
       );
@@ -280,7 +281,7 @@ export const MapView = memo(function MapView(props: Props) {
     const start = first.checkpoints[0];
     const end = first.checkpoints[first.checkpoints.length - 1];
     addMarker('endpoint start', 'Start', [start.lon, start.lat]);
-    addMarker('endpoint end', 'End', [end.lon, end.lat]);
+    addMarker('endpoint end', 'Destination', [end.lon, end.lat]);
     plan.routes.forEach((route, i) => {
       // Spread the labels so overlapping routes do not stack them.
       const at = pointAlong(route, 0.38 + 0.12 * i);
@@ -289,7 +290,7 @@ export const MapView = memo(function MapView(props: Props) {
 
     const bounds = new maplibregl.LngLatBounds();
     plan.routes.forEach((route) => route.segments.forEach((s) => s.coords.forEach((c) => bounds.extend(c))));
-    map.fitBounds(bounds, { padding: { top: 70, bottom: 150, left: 60, right: 60 }, duration: 900 });
+    map.fitBounds(bounds, { padding: { top: 80, bottom: 190, left: 70, right: 70 }, duration: 900 });
   }, [plan, ready]);
 
   // Selected route: highlight it and show its checkpoints.

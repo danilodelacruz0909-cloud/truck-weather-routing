@@ -11,8 +11,8 @@ interface Props {
 export const CheckpointTable = memo(function CheckpointTable({ route, onFocus }: Props) {
   return (
     <section className="checkpoints">
-      <h3>
-        {route.name} checkpoints <span>{route.checkpoints.length}</span>
+      <h3 className="section-title">
+        Checkpoints <span>{route.checkpoints.length} on {route.name}</span>
       </h3>
       <div className="table-scroll">
         <table>
@@ -29,21 +29,23 @@ export const CheckpointTable = memo(function CheckpointTable({ route, onFocus }:
           <tbody>
             {route.checkpoints.map((cp) => (
               <tr key={cp.index} onClick={() => onFocus(cp.index)} title="Show on the map">
-                <td>{Math.round(cp.mile)}</td>
+                <td className="num-left">{Math.round(cp.mile)}</td>
                 <td>{formatDayTime(cp.eta)}</td>
                 <td className="num">{cp.weather ? Math.round(cp.weather.wind_mph) : '–'}</td>
                 <td className="num">{cp.weather ? cp.weather.rain_in_hr.toFixed(2) : '–'}</td>
                 <td className="num">{cp.weather ? cp.weather.snow_in_hr.toFixed(1) : '–'}</td>
                 <td>
-                  <span className="dot" style={{ background: LEVEL_COLOR[cp.level] }} />
-                  {LEVEL_LABEL[cp.level]}
+                  <span className="level-pill" style={{ color: LEVEL_COLOR[cp.level] }}>
+                    <i style={{ background: LEVEL_COLOR[cp.level] }} />
+                    {LEVEL_LABEL[cp.level]}
+                  </span>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="units">Wind in mph, rain and snow in inches per hour, at the truck's arrival time.</p>
+      <p className="caption">Wind in mph, rain and snow in inches per hour, at the truck's arrival time.</p>
     </section>
   );
 });

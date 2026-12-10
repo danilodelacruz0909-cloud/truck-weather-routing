@@ -2,13 +2,14 @@ import { LEVELS, LEVEL_COLOR, LEVEL_LABEL } from '../risk';
 
 export function Legend() {
   return (
-    <div className="legend" aria-label="Risk levels">
+    <div className="legend" aria-label="Map legend">
       {LEVELS.map((level) => (
         <span key={level}>
           <i style={{ background: LEVEL_COLOR[level] }} />
           {LEVEL_LABEL[level]}
         </span>
       ))}
+      <span className="divider" aria-hidden />
       <span>
         <i className="truck" />
         Truck at the selected hour
@@ -65,7 +66,7 @@ export function RiskRules() {
         <li>35–44 mph wind with a load over 40,000 lb is Severe.</li>
         <li>
           Routes are ranked by fewest No Travel miles, then Severe miles, then High miles, then average risk,
-          then travel time.
+          then travel time. Average risks within 0.25 count as equal.
         </li>
       </ul>
     </details>

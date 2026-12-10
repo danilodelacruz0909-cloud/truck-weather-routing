@@ -101,6 +101,11 @@ export function App() {
           onSelect={selectRoute}
         />
         <Legend />
+        {busy && (
+          <div className="map-status" role="status">
+            <span className="spinner small" aria-hidden /> Finding routes and checking the forecast…
+          </div>
+        )}
         {plan && (
           <HeatmapControls
             status={heatStatus}

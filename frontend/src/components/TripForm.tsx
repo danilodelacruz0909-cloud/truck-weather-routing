@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { toLocalInputValue } from '../format';
 import type { Place, TripInput } from '../types';
+import { ArrowRightIcon, ClockIcon, InfoIcon, SwapIcon, WeightIcon } from './icons';
 import { PlaceInput } from './PlaceInput';
 
 const INTERVALS = [10, 25, 50];
@@ -14,7 +15,7 @@ const EXAMPLES: { name: string; origin: Place; destination: Place }[] = [
   {
     name: 'Cheyenne → Salt Lake City',
     origin: { label: 'Cheyenne, Wyoming, United States', lat: 41.13998, lon: -104.82025 },
-    destination: { label: 'Salt Lake City, Utah, United States', lat: 40.75962, lon: -111.88680 },
+    destination: { label: 'Salt Lake City, Utah, United States', lat: 40.75962, lon: -111.8868 },
   },
   {
     name: 'Buffalo → Boston',
@@ -27,6 +28,13 @@ function defaultDeparture(): string {
   const date = new Date(Date.now() + 30 * 60 * 1000);
   date.setMinutes(Math.ceil(date.getMinutes() / 15) * 15, 0, 0);
   return toLocalInputValue(date);
+}
+
+/** Which of the brief's load rules apply at this weight. */
+function loadRuleHint(loadLb: number): string {
+  if (loadLb > 40000) return 'Over 40,000 lb: 35–44 mph wind counts as Severe and 45–54 mph as No Travel.';
+  if (loadLb > 30000) return 'Over 30,000 lb: 45–54 mph wind counts as No Travel.';
+  return 'At this weight the standard wind limits apply.';
 }
 
 interface Props {
@@ -42,15 +50,17 @@ export function TripForm({ busy, onSubmit }: Props) {
   const [interval, setIntervalMiles] = useState(25);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const loadLb = Number(load);
+  const loadValid = load.trim() !== '' && Number.isFinite(loadLb) && loadLb >= 0;
+
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const loadLb = Number(load);
     const when = new Date(departure);
     if (!origin || !destination) {
       setProblem('Choose the origin and destination from the suggestions.');
     } else if (Number.isNaN(when.getTime())) {
       setProblem('Enter a departure date and time.');
-    } else if (load.trim() === '' || !Number.isFinite(loadLb) || loadLb < 0) {
+    } else if (!loadValid) {
       setProblem('Enter the load weight in pounds.');
     } else {
       setProblem(null);
@@ -71,16 +81,36 @@ export function TripForm({ busy, onSubmit }: Props) {
 
   return (
     <form className="trip-form" onSubmit={submit} noValidate>
-      <div className="places">
-        <PlaceInput label="Origin" placeholder="City or address" value={origin} onChange={setOrigin} />
-        <button type="button" className="swap" onClick={swap} title="Swap origin and destination" aria-label="Swap origin and destination">
-          ⇅
+      <h2 className="section-title">Plan a trip</h2>
+
+      <div className="stops">
+        <div className="stop-rail" aria-hidden>
+          <span className="stop-dot origin" />
+          <span className="stop-line" />
+          <span className="stop-dot destination" />
+        </div>
+        <div className="stop-fields">
+          <PlaceInput label="Origin" placeholder="Origin city or address" value={origin} onChange={setOrigin} />
+          <PlaceInput
+            label="Destination"
+            placeholder="Destination city or address"
+            value={destination}
+            onChange={setDestination}
+          />
+        </div>
+        <button
+          type="button"
+          className="icon-button swap"
+          onClick={swap}
+          title="Swap origin and destination"
+          aria-label="Swap origin and destination"
+        >
+          <SwapIcon />
         </button>
-        <PlaceInput label="Destination" placeholder="City or address" value={destination} onChange={setDestination} />
       </div>
 
       <div className="examples">
-        <span>Try:</span>
+        <span>Try</span>
         {EXAMPLES.map((example) => (
           <button
             type="button"
@@ -97,11 +127,15 @@ export function TripForm({ busy, onSubmit }: Props) {
 
       <div className="row">
         <div className="field">
-          <label htmlFor="departure">Departure</label>
+          <label htmlFor="departure">
+            <ClockIcon size={13} /> Departure
+          </label>
           <input id="departure" type="datetime-local" value={departure} onChange={(e) => setDeparture(e.target.value)} />
         </div>
         <div className="field load">
-          <label htmlFor="load">Load weight</label>
+          <label htmlFor="load">
+            <WeightIcon size={13} /> Load weight
+          </label>
           <div className="with-unit">
             <input
               id="load"
@@ -117,9 +151,16 @@ export function TripForm({ busy, onSubmit }: Props) {
           </div>
         </div>
       </div>
+      {loadValid && (
+        <p className="load-hint">
+          <InfoIcon size={13} /> {loadRuleHint(loadLb)}
+        </p>
+      )}
 
       <div className="field">
-        <span className="label" id="interval-label">Check weather every</span>
+        <span className="label" id="interval-label">
+          Check the weather every
+        </span>
         <div className="segmented" role="radiogroup" aria-labelledby="interval-label">
           {INTERVALS.map((miles) => (
             <button
@@ -136,7 +177,11 @@ export function TripForm({ busy, onSubmit }: Props) {
         </div>
       </div>
 
-      {problem && <p className="form-problem" role="alert">{problem}</p>}
+      {problem && (
+        <p className="form-problem" role="alert">
+          {problem}
+        </p>
+      )}
 
       <button type="submit" className="primary" disabled={busy}>
         {busy ? (
@@ -144,7 +189,9 @@ export function TripForm({ busy, onSubmit }: Props) {
             <span className="spinner small light" aria-hidden /> Checking routes and weather…
           </>
         ) : (
-          'Find the safest route'
+          <>
+            Find the safest route <ArrowRightIcon />
+          </>
         )}
       </button>
     </form>

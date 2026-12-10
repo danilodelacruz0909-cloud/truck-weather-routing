@@ -82,12 +82,13 @@ export function PlaceInput({ label, placeholder, value, onChange }: Props) {
 
   const showList = open && text.trim().length >= 3;
   return (
-    <div className="field place">
+    <div className={`place${value ? ' chosen' : ''}`}>
       <label htmlFor={id}>{label}</label>
       <input
         id={id}
         type="text"
         autoComplete="off"
+        spellCheck={false}
         placeholder={placeholder}
         value={text}
         role="combobox"
@@ -105,21 +106,25 @@ export function PlaceInput({ label, placeholder, value, onChange }: Props) {
       {searching && <span className="spinner small place-spinner" aria-hidden />}
       {showList && (
         <ul className="suggestions" id={`${id}-list`} role="listbox">
-          {options.map((place, i) => (
-            <li
-              key={`${place.label}-${place.lat}-${place.lon}`}
-              role="option"
-              aria-selected={i === active}
-              className={i === active ? 'active' : ''}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                choose(place);
-              }}
-              onMouseEnter={() => setActive(i)}
-            >
-              {place.label}
-            </li>
-          ))}
+          {options.map((place, i) => {
+            const [name, ...rest] = place.label.split(', ');
+            return (
+              <li
+                key={`${place.label}-${place.lat}-${place.lon}`}
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? 'active' : ''}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  choose(place);
+                }}
+                onMouseEnter={() => setActive(i)}
+              >
+                <strong>{name}</strong>
+                {rest.length > 0 && <span>{rest.join(', ')}</span>}
+              </li>
+            );
+          })}
           {options.length === 0 && !searching && (
             <li className="empty">{failed ? 'Place search is unavailable. Try again.' : 'No places found.'}</li>
           )}

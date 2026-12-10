@@ -18,7 +18,7 @@ load-weight rules, and recommends one route.
 | Weather every 10 / 25 / 50 miles at the truck's ETA | Selectable interval; each checkpoint reads the hourly forecast for its own arrival time |
 | Risk from the risk and load rules | `backend/routing/risk.py`, pure functions with a test on every threshold edge |
 | Recommend the best route | `backend/routing/ranking.py`; the app states which criterion decided it |
-| Routes, checkpoints, risk, ETAs, summaries on a map | MapLibre map: all routes coloured by risk, checkpoint popups, route cards, checkpoint table |
+| Routes, checkpoints, risk, ETAs, summaries on a map | MapLibre map: all routes coloured by risk, checkpoint popups, ranked route cards, a wind profile along the selected route, checkpoint table |
 | Weather heatmap along the corridor, 0–48 h slider | Canvas layer with Risk / Wind / Rain / Snow views, slider and playback; truck markers move with the slider |
 
 ## Run it locally
@@ -38,7 +38,7 @@ npm install
 npm run dev
 ```
 
-Tests: `cd backend && python manage.py test` (56 tests, no network access needed).
+Tests: `cd backend && python manage.py test` (57 tests, no network access needed).
 
 Production build: `cd frontend && npm run build`. Django then serves `frontend/dist` itself,
 so one process hosts both the API and the app. The `Dockerfile` does this in one image and
@@ -105,4 +105,4 @@ network.
   "No forecast" and left out of the averages.
 - **Third route.** When OSRM offers fewer than three routes, the extra ones are forced through
   points to either side of the fastest route. A detour is kept only if it follows different
-  roads and takes at most 60% longer. If none qualifies, fewer routes are shown, with a note.
+  roads and takes at most 60% longer, and any dead-end loop around the forcing point is cut out. If none qualifies, fewer routes are shown, with a note.
