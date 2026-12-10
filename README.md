@@ -6,7 +6,7 @@ load-weight rules, and recommends one route.
 
 ![Routes, checkpoints and the weather heatmap](docs/screenshot.png)
 
-- **Live app:** _add the hosted URL here_
+- **Live app:** https://truck-weather-routing-gx4h.onrender.com (free hosting, so the first load after a quiet period can take up to a minute)
 - **Walkthrough:** _add the Loom link here_
 
 ## What it does
