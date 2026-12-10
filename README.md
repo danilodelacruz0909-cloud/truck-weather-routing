@@ -38,7 +38,7 @@ npm install
 npm run dev
 ```
 
-Tests: `cd backend && python manage.py test` (53 tests, no network access needed).
+Tests: `cd backend && python manage.py test` (56 tests, no network access needed).
 
 Production build: `cd frontend && npm run build`. Django then serves `frontend/dist` itself,
 so one process hosts both the API and the app. The `Dockerfile` does this in one image and
@@ -86,7 +86,7 @@ network.
 | Band edges (0.25 in/hr is listed as both Moderate and High) | The lower bound is inclusive: 25 mph is Moderate, 35 mph is High. The brief writes No Travel as ">1.00" and ">3.0", so exactly 1.00 in/hr of rain and 3.0 in/hr of snow stay Severe. |
 | Several conditions at one checkpoint | The checkpoint takes the worst of wind (after load rules), rain and snow. |
 | No Travel miles are not in the preference list | They are compared first. A route the truck must not drive never beats one it can. If every route has No Travel miles, the app says so and suggests leaving later. |
-| "Lowest average risk" | Mile-weighted average of the level (Low 0 … No Travel 4). It is compared to one decimal place, so routes with practically equal weather are separated by travel time. |
+| "Lowest average risk" | Mile-weighted average of the level (Low 0 … No Travel 4). Averages within 0.25 of each other count as equal, so routes with practically the same weather are separated by travel time, not sent on a detour of hours for a difference of a few hundredths. |
 | "10 / 25 / 50 miles" | A sampling interval the user chooses. |
 | Wind speed or gusts | The table is applied to sustained wind speed. Gusts are shown in the checkpoint popup. |
 | Slider origin | Hour 0 is the departure hour, so the slider shows what the truck drives into. |

@@ -28,6 +28,18 @@ class RankTests(SimpleTestCase):
     def test_near_identical_average_risk_falls_through_to_time(self):
         self.assertEqual(self.ids([stats("A", average=0.52, hours=9), stats("B", average=0.54, hours=7)]), ["B", "A"])
 
+    def test_tiny_risk_difference_does_not_justify_hours_of_detour(self):
+        # 0.14 and 0.17 used to round to different values (0.1 and 0.2).
+        fast, slow = stats("A", average=0.17, hours=7.3), stats("C", average=0.14, hours=11)
+        self.assertEqual(self.ids([fast, slow]), ["A", "C"])
+
+    def test_clear_risk_difference_still_beats_travel_time(self):
+        self.assertEqual(self.ids([stats("A", average=0.9, hours=7), stats("B", average=0.5, hours=11)]), ["B", "A"])
+
+    def test_three_routes_group_by_similar_risk_then_time(self):
+        routes = [stats("A", average=1.0, hours=6), stats("B", average=0.3, hours=9), stats("C", average=0.4, hours=8)]
+        self.assertEqual(self.ids(routes), ["C", "B", "A"])
+
     def test_no_travel_miles_rank_last(self):
         blocked = stats("A", no_travel=12, hours=4)
         severe = stats("B", severe=200, hours=12)
@@ -41,6 +53,8 @@ class ExplainTests(SimpleTestCase):
     def test_deciding_criterion(self):
         self.assertEqual(deciding_criterion(stats("A", high=5), stats("B", high=50)), "high_mi")
         self.assertIsNone(deciding_criterion(stats("A"), stats("B")))
+        self.assertEqual(deciding_criterion(stats("A", average=0.2), stats("B", average=0.9)), "average_risk")
+        self.assertEqual(deciding_criterion(stats("A", average=0.2, hours=5), stats("B", average=0.1, hours=6)), "duration_s")
 
     def test_sentence_names_the_criterion_and_values(self):
         ranked = rank([stats("A", severe=40, hours=6), stats("B", hours=7.5)])
