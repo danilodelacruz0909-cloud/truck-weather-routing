@@ -17,6 +17,14 @@ _session.mount("https://", _adapter)
 _session.mount("http://", _adapter)
 
 
+def _reason(response: requests.Response) -> str:
+    """The provider's own explanation of an error, when it sends one."""
+    try:
+        return str(response.json().get("reason", ""))[:200]
+    except (ValueError, AttributeError):
+        return ""
+
+
 def get_json(url: str, params: dict, service: str, timeout: float = 20):
     """GET a JSON document. `timeout` is the longest wait for the response, in seconds."""
     try:
@@ -29,7 +37,7 @@ def get_json(url: str, params: dict, service: str, timeout: float = 20):
     except requests.RequestException as exc:
         raise UpstreamError(f"{service} is unreachable. Try again in a moment.") from exc
     if response.status_code == 429:
-        raise UpstreamError(f"{service} rate limit reached. Try again in a minute.")
+        raise UpstreamError(f"{service} rate limit reached. {_reason(response) or 'Try again in a minute.'}")
     if response.status_code >= 400:
         raise UpstreamError(f"{service} returned an error ({response.status_code}).")
     try:
