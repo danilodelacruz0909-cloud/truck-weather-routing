@@ -103,7 +103,7 @@ def build_heatmap(request: TripRequest) -> dict:
     ]
     start = request.departure.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
     end = start + timedelta(hours=TIMELINE_HOURS)
-    forecasts = weather.fetch(points, start, end)
+    forecasts = weather.fetch(points, start, end, request.relay_id)
 
     layers = {name: [] for name in ("risk", "wind", "rain", "snow")}
     for hour in range(TIMELINE_HOURS + 1):

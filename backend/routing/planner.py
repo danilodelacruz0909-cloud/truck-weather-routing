@@ -23,6 +23,7 @@ class TripRequest:
     departure: datetime  # timezone-aware
     load_lb: float
     interval_mi: int
+    relay_id: str = ""  # identifies forecasts relayed by this visitor's browser
 
 
 def checkpoint_miles(distance_mi: float, interval_mi: float) -> list[float]:
@@ -163,7 +164,9 @@ def plan_trip(request: TripRequest) -> dict:
     per_route_miles = [checkpoint_miles(r.distance_mi, interval) for r in routes]
     points = [r.point_at_mile(m) for r, miles in zip(routes, per_route_miles) for m in miles]
     last_arrival = request.departure + timedelta(seconds=max(r.duration_s for r in routes))
-    forecasts = iter(weather.fetch(points, request.departure, last_arrival + timedelta(hours=1)))
+    forecasts = iter(
+        weather.fetch(points, request.departure, last_arrival + timedelta(hours=1), request.relay_id)
+    )
 
     results = []
     for number, (route, miles) in enumerate(zip(routes, per_route_miles)):

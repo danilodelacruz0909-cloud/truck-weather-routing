@@ -38,7 +38,7 @@ npm install
 npm run dev
 ```
 
-Tests: `cd backend && python manage.py test` (57 tests, no network access needed).
+Tests: `cd backend && python manage.py test` (62 tests, no network access needed).
 
 Production build: `cd frontend && npm run build`. Django then serves `frontend/dist` itself,
 so one process hosts both the API and the app. The `Dockerfile` does this in one image and
@@ -101,6 +101,14 @@ network.
   checkpoints and 220 heatmap nodes, so a very long trip at 10-mile spacing is widened to 25
   or 50 miles and the app says it did so. Forecasts are cached for 15 minutes and routes for
   an hour. `OPEN_METEO_API_KEY` switches to a paid plan.
+- **Shared hosting addresses.** Open-Meteo counts its free limit (10,000 locations a day)
+  per IP address, and hosting platforms share outgoing addresses between customers, so the
+  hosted server can be refused even when this app has made few requests. When that happens
+  the server answers with the exact forecast request it needs, the browser fetches it from
+  the visitor's own address and posts the raw result to `/api/weather`, and the request is
+  retried. Risk and ranking still run on the server. Relayed forecasts are validated and
+  stored under a per-tab id, never in the shared cache, so one visitor cannot change what
+  another sees. `/api/health?providers=1` reports the state of each provider.
 - **Forecast horizon.** Forecasts reach about 15 days. Checkpoints beyond that are shown as
   "No forecast" and left out of the averages.
 - **Third route.** When OSRM offers fewer than three routes, the extra ones are forced through

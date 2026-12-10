@@ -44,6 +44,8 @@ WHITENOISE_IMMUTABLE_FILE_TEST = lambda path, url: url.startswith("/assets/")
 # needed when the frontend is hosted on a different origin.
 CORS_ALLOWED_ORIGINS = [o for o in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(",") if o]
 
+DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024  # relayed forecasts, 100 locations per request
+
 USE_TZ = True
 TIME_ZONE = "UTC"
 

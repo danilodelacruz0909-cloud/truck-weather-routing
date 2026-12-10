@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -13,12 +14,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from . import heatmap, planner
-from .services import geocode
+from .services import geocode, weather
 from .services.http import UpstreamError, get_json
 
 log = logging.getLogger(__name__)
 
 MAX_LOAD_LB = 150_000
+RELAY_ID = re.compile(r"^[0-9a-f-]{36}$")
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class BadRequest(Exception):
@@ -73,7 +76,11 @@ def parse_trip(raw: bytes, now: datetime | None = None) -> planner.TripRequest:
     if interval not in settings.ALLOWED_INTERVALS_MI:
         raise BadRequest("The sampling interval must be 10, 25 or 50 miles.")
 
-    return planner.TripRequest(origin, destination, departure, load_lb, interval)
+    relay_id = body.get("relay_id") or ""
+    if relay_id and not (isinstance(relay_id, str) and RELAY_ID.match(relay_id)):
+        raise BadRequest("The relay id is not valid.")
+
+    return planner.TripRequest(origin, destination, departure, load_lb, interval, relay_id)
 
 
 def _respond(build, request):
@@ -81,9 +88,33 @@ def _respond(build, request):
         return JsonResponse(build(parse_trip(request.body)))
     except BadRequest as exc:
         return JsonResponse({"error": str(exc)}, status=400)
+    except weather.WeatherNeeded as exc:
+        # Not an error for the client: it fetches these forecasts itself and retries.
+        log.info("weather rate limited, asking the client to relay %d points", len(exc.points))
+        return JsonResponse({"weather_needed": exc.as_request(), "error": str(exc)})
     except UpstreamError as exc:
         log.warning("upstream failure: %s", exc)
         return JsonResponse({"error": str(exc)}, status=502)
+
+
+@csrf_exempt
+@require_POST
+def weather_relay_view(request):
+    """Accept forecasts the browser fetched because this server was rate limited."""
+    try:
+        body = json.loads(request.body or b"{}")
+        relay_id, start_date, end_date = body["relay_id"], body["start_date"], body["end_date"]
+        if not (isinstance(relay_id, str) and RELAY_ID.match(relay_id)):
+            raise ValueError("relay id is not valid")
+        if not all(isinstance(d, str) and DATE.match(d) for d in (start_date, end_date)):
+            raise ValueError("dates must be YYYY-MM-DD")
+        points = [(float(lat), float(lon)) for lat, lon in body["points"]]
+        if not 1 <= len(points) <= weather.BATCH_SIZE:
+            raise ValueError(f"send 1 to {weather.BATCH_SIZE} points per request")
+        stored = weather.store_relayed(relay_id, start_date, end_date, points, body["results"])
+    except (KeyError, TypeError, ValueError) as exc:
+        return JsonResponse({"error": f"The relayed forecast is not valid: {exc}."}, status=400)
+    return JsonResponse({"stored": stored})
 
 
 @csrf_exempt
