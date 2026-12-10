@@ -12,7 +12,8 @@ alternatives on long trips. Two adjustments are made here:
 from __future__ import annotations
 
 import logging
-from concurrent.futures import ThreadPoolExecutor
+import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -34,6 +35,11 @@ VIA_CANDIDATES = (
     (0.5, 0.1), (0.5, -0.1), (0.5, 0.18), (0.5, -0.18),
     (0.33, 0.25), (0.67, -0.25), (0.5, 0.35), (0.5, -0.35),
 )
+VIA_BATCH = 4  # forced routes requested at once
+# Time limits, so a slow routing server gives fewer options instead of a hung request.
+ROUTE_TIMEOUT_S = 25.0  # the main request
+VIA_TIMEOUT_S = 12.0  # each forced alternative
+ALTERNATIVES_BUDGET_S = 18.0  # all forced alternatives together
 
 
 @dataclass
@@ -110,7 +116,7 @@ def _build_route(raw: dict, via: geo.Point | None = None) -> Route:
     return Route(coords, geo.cumulative(seg_mi), geo.cumulative(truck_s))
 
 
-def _request(points: list[geo.Point], alternatives: bool) -> list[Route]:
+def _request(points: list[geo.Point], alternatives: bool, timeout: float = ROUTE_TIMEOUT_S) -> list[Route]:
     path = ";".join(f"{lon:.5f},{lat:.5f}" for lat, lon in points)
     data = get_json(
         f"{settings.OSRM_BASE_URL}/route/v1/driving/{path}",
@@ -122,7 +128,7 @@ def _request(points: list[geo.Point], alternatives: bool) -> list[Route]:
             "continue_straight": "true",
         },
         "Routing",
-        timeout=45,
+        timeout=timeout,
     )
     if data.get("code") != "Ok" or not data.get("routes"):
         raise UpstreamError("No drivable route was found between these places.")
@@ -171,10 +177,36 @@ def _via_points(best: Route) -> list[geo.Point]:
 
 def _try_via(start: geo.Point, via: geo.Point, end: geo.Point) -> Route | None:
     try:
-        return _request([start, via, end], alternatives=False)[0]
+        return _request([start, via, end], alternatives=False, timeout=VIA_TIMEOUT_S)[0]
     except UpstreamError as exc:
         log.info("via-point route skipped: %s", exc)
         return None
+
+
+def _forced_alternatives(origin: geo.Point, destination: geo.Point, routes: list[Route]) -> None:
+    """Add forced routes to `routes` until there are three or the time budget is spent."""
+    best = routes[0]
+    vias = _via_points(best)
+    deadline = time.monotonic() + ALTERNATIVES_BUDGET_S
+    pool = ThreadPoolExecutor(max_workers=VIA_BATCH)
+    try:
+        for i in range(0, len(vias), VIA_BATCH):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or len(routes) >= WANTED_ROUTES:
+                break
+            futures = [pool.submit(_try_via, origin, via, destination) for via in vias[i : i + VIA_BATCH]]
+            wait(futures, timeout=remaining)
+            for future in futures:  # candidate order: smallest detours first
+                route = future.result() if future.done() else None
+                if (
+                    route is not None
+                    and len(routes) < WANTED_ROUTES
+                    and route.duration_s <= best.duration_s * MAX_DETOUR_RATIO
+                    and _is_distinct(route, routes)
+                ):
+                    routes.append(route)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)  # never wait for stragglers
 
 
 def find_routes(origin: geo.Point, destination: geo.Point) -> list[Route]:
@@ -190,23 +222,10 @@ def find_routes(origin: geo.Point, destination: geo.Point) -> list[Route]:
             routes.append(route)
 
     if len(routes) < WANTED_ROUTES:
-        best = routes[0]
-        vias = _via_points(best)
-        # Two at a time: enough to be quick without hammering the public server.
-        for i in range(0, len(vias), 2):
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                found = list(pool.map(lambda via: _try_via(origin, via, destination), vias[i : i + 2]))
-            for route in found:
-                if (
-                    route is not None
-                    and len(routes) < WANTED_ROUTES
-                    and route.duration_s <= best.duration_s * MAX_DETOUR_RATIO
-                    and _is_distinct(route, routes)
-                ):
-                    routes.append(route)
-            if len(routes) >= WANTED_ROUTES:
-                break
+        _forced_alternatives(origin, destination, routes)
 
     routes.sort(key=lambda r: r.duration_s)
-    cache.set(key, routes, 3600)
+    # A full set is kept for an hour. A short set is retried soon, in case the
+    # routing server was only slow.
+    cache.set(key, routes, 3600 if len(routes) >= WANTED_ROUTES else 120)
     return routes

@@ -99,7 +99,7 @@ def _fetch_batch(points: list[geo.Point], start_date: str, end_date: str) -> lis
             "end_date": end_date,
         },
         "Weather",
-        timeout=45,
+        timeout=25,
     )
     entries = data if isinstance(data, list) else [data]
     if len(entries) != len(points):

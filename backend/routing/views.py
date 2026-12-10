@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from django.conf import settings
@@ -12,7 +14,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from . import heatmap, planner
 from .services import geocode
-from .services.http import UpstreamError
+from .services.http import UpstreamError, get_json
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +109,27 @@ def geocode_view(request):
         return JsonResponse({"error": str(exc)}, status=502)
 
 
+def _probe(url: str, params: dict) -> dict:
+    """Time one small request to a provider, as seen from this server."""
+    started = time.monotonic()
+    try:
+        get_json(url, params, "Provider", timeout=8)
+        result = {"ok": True}
+    except UpstreamError as exc:
+        result = {"ok": False, "error": str(exc)}
+    return {**result, "seconds": round(time.monotonic() - started, 2)}
+
+
 @require_GET
 def health_view(request):
-    return JsonResponse({"status": "ok"})
+    """Liveness check. With ?providers=1 it also reports each third-party API."""
+    if request.GET.get("providers") != "1":
+        return JsonResponse({"status": "ok"})
+    probes = {
+        "routing": (f"{settings.OSRM_BASE_URL}/route/v1/driving/-87.62,41.88;-87.9,41.95", {"overview": "false"}),
+        "weather": (settings.OPEN_METEO_URL, {"latitude": 41.88, "longitude": -87.62, "hourly": "wind_speed_10m", "forecast_days": 1}),
+        "places": (settings.PHOTON_URL, {"q": "Chicago", "limit": 1}),
+    }
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = dict(zip(probes, pool.map(lambda probe: _probe(*probe), probes.values())))
+    return JsonResponse({"status": "ok", "providers": results})

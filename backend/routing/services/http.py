@@ -10,15 +10,21 @@ class UpstreamError(Exception):
 
 
 _session = requests.Session()
-_adapter = requests.adapters.HTTPAdapter(pool_connections=8, pool_maxsize=16, max_retries=1)
+# No automatic retries: a slow provider must fail fast, not double the wait.
+_adapter = requests.adapters.HTTPAdapter(pool_connections=8, pool_maxsize=16, max_retries=0)
+CONNECT_TIMEOUT = 6.0
 _session.mount("https://", _adapter)
 _session.mount("http://", _adapter)
 
 
-def get_json(url: str, params: dict, service: str, timeout: float = 30):
+def get_json(url: str, params: dict, service: str, timeout: float = 20):
+    """GET a JSON document. `timeout` is the longest wait for the response, in seconds."""
     try:
         response = _session.get(
-            url, params=params, timeout=timeout, headers={"User-Agent": settings.HTTP_USER_AGENT}
+            url,
+            params=params,
+            timeout=(CONNECT_TIMEOUT, timeout),
+            headers={"User-Agent": settings.HTTP_USER_AGENT},
         )
     except requests.RequestException as exc:
         raise UpstreamError(f"{service} is unreachable. Try again in a moment.") from exc

@@ -23,7 +23,7 @@ def search(query: str, limit: int = 6) -> list[dict]:
     if cached is not None:
         return cached
     data = get_json(
-        settings.PHOTON_URL, {"q": query, "limit": limit, "lang": "en"}, "Geocoding", timeout=10
+        settings.PHOTON_URL, {"q": query, "limit": limit, "lang": "en"}, "Geocoding", timeout=8
     )
     results, labels = [], set()
     for feature in data.get("features", []):
