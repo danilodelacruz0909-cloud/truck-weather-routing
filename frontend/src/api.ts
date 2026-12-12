@@ -1,9 +1,17 @@
 import type { Heatmap, Place, Plan, TripInput } from './types';
 
+// An absolute API origin is required when the frontend runs on GitHub Pages.
+// Keep relative /api URLs for the existing combined Django deployment and local dev.
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
+function apiUrl(path: string): string {
+  return `${API_ORIGIN}${path}`;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(url, init);
+    response = await fetch(apiUrl(url), init);
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error;
     throw new Error('Cannot reach the server. Check your connection and try again.');
